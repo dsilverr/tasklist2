@@ -1,65 +1,154 @@
-import Image from "next/image";
+"use client"
+
+import { EditDialog } from "@/components/edit-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent , CardFooter } from "@/components/ui/card";
+import { DeletTask } from "@/components/ui/delet-task";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { PlusIcon, List, CheckCheck, ClipboardPenIcon, Trash2Icon, SquarePen, ListCheck } from "lucide-react";
+import { getTask } from "@/actions/get-task-from-db";
+import { useState, useEffect } from "react";
+import { Task } from "@/generated/prisma/client";
+import { NewTask } from "@/actions/add.task";
+import { deleteTask } from "@/actions/delete.task";
+import { toast } from "sonner";
+import { updateTaskStatus } from "@/actions/toggle-done";
+
 
 export default function Home() {
+  const [taskList, setTasklist] = useState<Task[]>([])
+  const [task, setTask] = useState<string>('')
+
+  const handleGetTask = async() => {
+    try {
+      const tasks = await getTask()
+
+      if(!tasks) return
+      
+      setTasklist(tasks)
+      
+    } catch (error) {
+      throw error
+    }
+  }
+
+  const handleAddTask = async() => {
+      try {
+        
+        if(task.length === 0 || !task) return
+
+        const myNewTask = await NewTask(task)
+
+        if(!myNewTask) return
+        setTask('')
+
+        toast.success("Atividade criada com sucesso!")
+
+        await handleGetTask()
+      } catch (error) {
+        throw error
+      }
+  }
+
+  const handleDeletTask = async(id: string) => {
+    try {
+
+      if(!id) return
+      const deletedTask = await deleteTask(id)
+      
+      if(!deletedTask) return
+      await handleGetTask()
+
+      toast.error(`Atividade deletada com sucesso`)
+
+    } catch (error) {
+      throw error
+    }
+  }
+
+  const handleToggleTask = async (taskId: string) => {
+
+    const previousTasks = [...taskList]
+
+    try {
+      setTasklist((prev) => {
+        const updatedTaskList = prev.map(task => {
+          if(task.id === taskId) {
+            return {
+              ...task, 
+              done: !task.done
+            }
+          } else {
+            return task
+          }
+        })
+
+        return updatedTaskList
+      })
+
+      await updateTaskStatus(taskId)
+
+    } catch (error) {
+
+      setTasklist(previousTasks)
+      throw error
+    }
+  }
+
+  useEffect(() => {handleGetTask()}, []);
+  
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+  <div className="flex justify-center items-center h-screen">
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle className="flex justify-between items-center">
+          <Input placeholder="Adicionar tarefa" onChange={(e) => setTask(e.target.value)} value={task}></Input>
+          <Button className=" cursor-pointer text-xs h-7 hover:scale-102 m-1" onClick={handleAddTask}> <PlusIcon /> Adicionar</Button>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+      <Separator className="mb-3"/>
+        <div className="flex justify-start gap-0.5">
+          <Button className=" cursor-pointer text-xs h-7 hover:scale-102 "> <List /> Todos</Button>
+          <Button className=" cursor-pointer text-xs h-7 hover:scale-102"> <ClipboardPenIcon /> Não finalizados</Button>
+          <Button className=" cursor-pointer text-xs h-7 hover:scale-102"> <CheckCheck /> Concluidos</Button>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="mt-4 border-b-1">
+
+          {taskList.map(tarefa => (
+              <div className="h-14 flex justify-between items-center border-t-1 cursor-pointer" key={tarefa.id} >
+              <div className={`${tarefa.done ? 'bg-green-300' : 'bg-red-400'} w-1 h-full`}> </div>
+              <p className={`flex-1 px-2 text-sm ${tarefa.done ? 'line-through' : ''}`} onClick={() => handleToggleTask(tarefa.id)}>{tarefa.task}</p>
+  
+              <div className="flex itens-center gap-2">
+                <EditDialog />
+                <Trash2Icon size={ 15 } className=" cursor-pointer " onClick={() => handleDeletTask(tarefa.id)}/>
+              </div>
+            </div>
+          ))}
+
+        </div>  
+
+        <div>
+        <div className="flex justify-between mt-4">
+          <div className="flex gap-2 items-center">
+            <ListCheck size={18}/>
+            <p className="text-xs">Tarefas Concluídas</p>
+          </div>
+
+            <DeletTask />
+
         </div>
-      </main>
-    </div>
+        <div className=" h-3 w- bg-gray100 mt-4 rounded-md">
+            <div className=" h-full bg-blue-500 rounded-md" style={{width: "85%"}}></div>
+        </div>
+      </div>
+
+      </CardContent>
+   
+    </Card>
+  </div>
   );
 }
